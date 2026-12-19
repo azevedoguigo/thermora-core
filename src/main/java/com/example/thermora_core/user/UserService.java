@@ -28,9 +28,18 @@ public class UserService {
     @Transactional
     public UserResponse updateName(UUID id, UpdateUserRequest request) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         user.updateName(request.name());
         return UserResponse.fromEntity(user);
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        if (!userRepository.existsById(id)) {
+            throw new ResourceNotFoundException("User not found");
+        }
+
+        userRepository.deleteById(id);
     }
 }
