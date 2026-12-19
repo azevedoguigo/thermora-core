@@ -51,6 +51,13 @@ public class User {
         return name;
     }
 
+    public void updateName(String newName) {
+        if (newName == null || newName.isBlank()) {
+            throw new IllegalArgumentException("The new name can't be blank");
+        }
+        this.name = newName;
+    }
+
     public String getEmail() {
         return email;
     }
