@@ -39,7 +39,7 @@ public class JwtService {
         Claims claims = Jwts.parser()
                 .verifyWith(secretKey)
                 .build()
-                .parseEncryptedClaims(token)
+                .parseSignedClaims(token)
                 .getPayload();
 
         return UUID.fromString(claims.getSubject());
@@ -48,9 +48,9 @@ public class JwtService {
     public boolean isTokenValid(String token) {
         try {
             extractUserId(token);
+            return true;
         } catch (Exception e) {
             return false;
         }
-        return false;
     }
 }

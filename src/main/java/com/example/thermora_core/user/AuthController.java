@@ -4,6 +4,7 @@ import com.example.thermora_core.user.dto.AuthResponse;
 import com.example.thermora_core.user.dto.LoginRequest;
 import com.example.thermora_core.user.dto.RegisterUserRequest;
 import com.example.thermora_core.user.dto.UserResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,8 +30,8 @@ public class AuthController {
         UserResponse response = authService.register(request);
 
         URI location = ServletUriComponentsBuilder
-                .fromCurrentRequest()
-                .path("{id}")
+                .fromCurrentContextPath()
+                .path("/users/{id}")
                 .buildAndExpand(response.id())
                 .toUri();
 
@@ -38,7 +39,10 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    public ResponseEntity<AuthResponse> login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        return ResponseEntity.ok(authService.login(request, httpRequest.getRemoteAddr()));
     }
 }
