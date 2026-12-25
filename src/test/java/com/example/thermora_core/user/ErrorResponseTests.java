@@ -1,0 +1,100 @@
+package com.example.thermora_core.user;
+
+import org.junit.jupiter.api.Test;
+
+import java.net.http.HttpResponse;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class ErrorResponseTests extends HttpApiTestBase {
+
+    @Test
+    void missingOrInvalidTokenReturns401() throws Exception {
+        assertUnauthorized(send("GET", "/users/me", null, null));
+        assertUnauthorized(send("GET", "/users/me", null, "not-a-jwt"));
+    }
+
+    @Test
+    void wrongPasswordAndUnknownEmailReturnTheSame401() throws Exception {
+        HttpResponse<String> wrongPassword =
+                send("POST", "/auth/login", loginBody(owner.getEmail(), "wrong"), null);
+        HttpResponse<String> unknownEmail =
+                send("POST", "/auth/login", loginBody("unknown@example.com", "wrong"), null);
+
+        assertUnauthorized(wrongPassword);
+        assertUnauthorized(unknownEmail);
+        assertTrue(wrongPassword.body().contains("Invalid email or password"));
+        assertTrue(unknownEmail.body().contains("Invalid email or password"));
+    }
+
+    @Test
+    void anotherUsersAccountReturns403WithBody() throws Exception {
+        assertProblem(403, send("GET", "/users/" + other.getId(), null, ownerToken));
+    }
+
+    @Test
+    void duplicateEmailReturns409() throws Exception {
+        when(userRepository.existsByEmail(owner.getEmail())).thenReturn(true);
+
+        assertProblem(409, send("POST", "/auth/register", registerBody(owner.getEmail(), password), null));
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void deletedAccountReturns404OnEveryOperation() throws Exception {
+        UUID deletedId = UUID.randomUUID();
+        String token = jwtService.generateTokens(deletedId, "deleted@example.com");
+        String path = "/users/" + deletedId;
+
+        assertProblem(404, send("GET", path, null, token));
+        assertProblem(404, send("PATCH", path, "{\"name\":\"New Name\"}", token));
+        assertProblem(404, send("DELETE", path, null, token));
+    }
+
+    @Test
+    void illegalArgumentReturns400() throws Exception {
+        // BCrypt rejects passwords longer than 72 bytes
+        assertProblem(400, send("POST", "/auth/register", registerBody("new@example.com", "a".repeat(80)), null));
+    }
+
+    @Test
+    void malformedJsonReturns400() throws Exception {
+        assertEquals(400, send("POST", "/auth/login", "{", null).statusCode());
+    }
+
+    @Test
+    void unexpectedErrorReturns500WithoutLeakingDetails() throws Exception {
+        when(userRepository.findByEmail(any())).thenThrow(new IllegalStateException("internal detail"));
+
+        HttpResponse<String> response = send("POST", "/auth/login", loginBody(owner.getEmail(), password), null);
+
+        assertEquals(500, response.statusCode());
+        assertFalse(response.body().contains("internal detail"));
+    }
+
+    private static void assertUnauthorized(HttpResponse<String> response) {
+        assertProblem(401, response);
+        assertEquals("Bearer", response.headers().firstValue("WWW-Authenticate").orElse(null));
+    }
+
+    private static void assertProblem(int status, HttpResponse<String> response) {
+        assertEquals(status, response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Type").orElse("")
+                .startsWith("application/problem+json"));
+    }
+
+    private static String loginBody(String email, String password) {
+        return "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
+    }
+
+    private static String registerBody(String email, String password) {
+        return "{\"name\":\"Test User\",\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
+    }
+}
