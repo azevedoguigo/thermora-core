@@ -70,6 +70,20 @@ class ErrorResponseTests extends HttpApiTestBase {
     }
 
     @Test
+    void emailOverColumnLimitReturns400() throws Exception {
+        when(userRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        HttpResponse<String> tooLong =
+                send("POST", "/auth/register", registerBody(emailWithLength(151), password), null);
+        HttpResponse<String> atLimit =
+                send("POST", "/auth/register", registerBody(emailWithLength(150), password), null);
+
+        assertProblem(400, tooLong);
+        assertTrue(tooLong.body().contains("maximum of 150 characters"));
+        assertEquals(201, atLimit.statusCode());
+    }
+
+    @Test
     void unicodeBlankNameIsRejectedByValidation() throws Exception {
         // Em space: must be caught before the entity, whose IllegalArgumentException becomes a 500
         String body = "{\"name\":\"\\u2003\"}";
@@ -122,6 +136,13 @@ class ErrorResponseTests extends HttpApiTestBase {
         assertEquals(status, response.statusCode());
         assertTrue(response.headers().firstValue("Content-Type").orElse("")
                 .startsWith("application/problem+json"));
+    }
+
+    /** Valid address: every domain label stays within the 63-character limit. */
+    private static String emailWithLength(int length) {
+        String suffix = "." + "b".repeat(60) + "." + "c".repeat(20) + ".com";
+        String prefix = "user@";
+        return prefix + "a".repeat(length - prefix.length() - suffix.length()) + suffix;
     }
 
     private static String loginBody(String email, String password) {

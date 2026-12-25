@@ -30,8 +30,8 @@ public class AuthController {
         UserResponse response = authService.register(request);
 
         URI location = ServletUriComponentsBuilder
-                .fromCurrentRequest()
-                .path("{id}")
+                .fromCurrentContextPath()
+                .path("/users/{id}")
                 .buildAndExpand(response.id())
                 .toUri();
 

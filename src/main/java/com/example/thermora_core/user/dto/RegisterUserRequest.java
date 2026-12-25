@@ -12,6 +12,7 @@ public record RegisterUserRequest(
 
         @NotBlank(message = "Email is required")
         @Email(message = "Invalid e-mail format")
+        @Size(max = 150, message = "The e-mail must have a maximum of 150 characters")
         String email,
 
         @NotBlank(message = "Password is required")
