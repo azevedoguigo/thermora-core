@@ -127,16 +127,4 @@ public class GlobalExceptionHandler {
 
         return problemDetail;
     }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.BAD_REQUEST,
-                ex.getMessage()
-        );
-        problemDetail.setTitle("Invalid argument");
-        problemDetail.setProperty("timestamp", Instant.now());
-
-        return problemDetail;
-    }
 }

@@ -59,9 +59,35 @@ class ErrorResponseTests extends HttpApiTestBase {
     }
 
     @Test
-    void illegalArgumentReturns400() throws Exception {
-        // BCrypt rejects passwords longer than 72 bytes
-        assertProblem(400, send("POST", "/auth/register", registerBody("new@example.com", "a".repeat(80)), null));
+    void passwordOverBcryptLimitReturns400() throws Exception {
+        when(userRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertInvalidPassword("a".repeat(73));
+        // 37 characters, but 74 bytes in UTF-8
+        assertInvalidPassword("\u00e9".repeat(37));
+        assertEquals(201, send("POST", "/auth/register",
+                registerBody("new@example.com", "a".repeat(72)), null).statusCode());
+    }
+
+    @Test
+    void unicodeBlankNameIsRejectedByValidation() throws Exception {
+        // Em space: must be caught before the entity, whose IllegalArgumentException becomes a 500
+        String body = "{\"name\":\"\\u2003\"}";
+
+        HttpResponse<String> response = send("PATCH", "/users/" + owner.getId(), body, ownerToken);
+
+        assertProblem(400, response);
+        assertTrue(response.body().contains("Name is required"));
+    }
+
+    @Test
+    void unexpectedIllegalArgumentReturns500WithoutLeakingDetails() throws Exception {
+        when(userRepository.findByEmail(any())).thenThrow(new IllegalArgumentException("internal detail"));
+
+        HttpResponse<String> response = send("POST", "/auth/login", loginBody(owner.getEmail(), password), null);
+
+        assertEquals(500, response.statusCode());
+        assertFalse(response.body().contains("internal detail"));
     }
 
     @Test
@@ -77,6 +103,14 @@ class ErrorResponseTests extends HttpApiTestBase {
 
         assertEquals(500, response.statusCode());
         assertFalse(response.body().contains("internal detail"));
+    }
+
+    private void assertInvalidPassword(String invalidPassword) throws Exception {
+        HttpResponse<String> response =
+                send("POST", "/auth/register", registerBody("new@example.com", invalidPassword), null);
+
+        assertProblem(400, response);
+        assertTrue(response.body().contains("must not exceed 72 bytes"));
     }
 
     private static void assertUnauthorized(HttpResponse<String> response) {

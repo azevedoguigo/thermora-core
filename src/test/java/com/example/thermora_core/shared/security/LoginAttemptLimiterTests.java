@@ -56,6 +56,38 @@ class LoginAttemptLimiterTests {
     }
 
     @Test
+    void ipv6AddressesInTheSameNetworkShareTheLimit() {
+        IntStream.rangeClosed(1, ACCOUNT_LIMIT).forEach(i -> limiter.registerAttempt(EMAIL, "2001:db8:0:1::" + i));
+
+        assertBlocked(EMAIL, "2001:db8:0:1:ffff:ffff:ffff:ffff");
+        assertBlocked(EMAIL, "2001:0DB8:0000:0001:0:0:0:99%eth0");
+        assertDoesNotThrow(() -> limiter.registerAttempt(EMAIL, "2001:db8:0:2::1"));
+    }
+
+    @Test
+    void ipv4MappedAddressSharesTheIpv4Limit() {
+        attempt(ACCOUNT_LIMIT, EMAIL, IP);
+
+        assertBlocked(EMAIL, "::ffff:" + IP);
+        assertDoesNotThrow(() -> limiter.registerAttempt(EMAIL, "::ffff:" + OTHER_IP));
+    }
+
+    @Test
+    void successClearsCounterForTheWholeIpv6Network() {
+        attempt(ACCOUNT_LIMIT, EMAIL, "2001:db8:0:1::1");
+        limiter.registerSuccess(EMAIL, "2001:db8:0:1::2");
+
+        assertDoesNotThrow(() -> limiter.registerAttempt(EMAIL, "2001:db8:0:1::3"));
+    }
+
+    @Test
+    void unparseableAddressIsStillLimited() {
+        attempt(ACCOUNT_LIMIT, EMAIL, "not:an:address");
+
+        assertBlocked(EMAIL, "not:an:address");
+    }
+
+    @Test
     void successClearsAccountCounter() {
         attempt(ACCOUNT_LIMIT, EMAIL, IP);
         limiter.registerSuccess(EMAIL, IP);
