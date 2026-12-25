@@ -4,6 +4,7 @@ import com.example.thermora_core.user.dto.UpdateUserRequest;
 import com.example.thermora_core.user.dto.UserResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -22,6 +23,11 @@ public class UserController {
         UserResponse response = userService.findById(id);
 
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserResponse> getCurrentUser(@AuthenticationPrincipal UUID currentUserId) {
+        return ResponseEntity.ok(userService.findById(currentUserId));
     }
 
     @PatchMapping("/{id}")
